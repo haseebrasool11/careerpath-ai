@@ -58,8 +58,9 @@ cors_origins = [
     ).split(",")
     if origin.strip()
 ]
-app.add_middleware(CORSMiddleware, allow_origins=cors_origins,
-                   allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
+allow_all_origins = "*" in cors_origins
+app.add_middleware(CORSMiddleware, allow_origins=["*"] if allow_all_origins else cors_origins,
+                   allow_credentials=not allow_all_origins, allow_methods=["*"], allow_headers=["*"])
 
 
 # ---------- schemas ----------
