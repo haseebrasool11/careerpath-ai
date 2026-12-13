@@ -1,0 +1,13 @@
+fastapi
+uvicorn
+sqlalchemy
+pydantic
+email-validator
+pyjwt
+httpx
+python-multipart
+numpy
+pandas
+scikit-learn
+pytest
+psycopg[binary]
