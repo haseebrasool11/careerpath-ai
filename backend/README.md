@@ -72,3 +72,11 @@ routes and 403 for students on admin routes.
 - Rate limiting is in-memory (single instance); use Redis in production.
 - No salary or job-market statistics are included, by design.
 - Forgot-password email flow is not implemented in the backend yet.
+
+## Free deployment option
+
+Deploy this directory as a FastAPI project on Vercel Hobby. The `app/main.py`
+FastAPI app and this directory's `requirements.txt` are detected by Vercel.
+Set `DATABASE_URL` to a Neon PostgreSQL connection string, `SECRET_KEY` to a
+random secret, and `CORS_ORIGINS` to the frontend origin. Free plans have
+provider quotas and are not intended for high-traffic production workloads.

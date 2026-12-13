@@ -1,4 +1,5 @@
-const BASE = (import.meta.env.VITE_API_URL as string | undefined) || 'http://127.0.0.1:8000';
+const BASE = (import.meta.env.VITE_API_URL as string | undefined)
+  || (import.meta.env.PROD ? '' : 'http://127.0.0.1:8000');
 
 export class ApiError extends Error {
   status: number;

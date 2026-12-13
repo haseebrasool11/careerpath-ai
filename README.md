@@ -77,6 +77,13 @@ Copy `backend/.env.example` to `.env`. Never commit secrets. Set a strong `SECRE
 
 ## Deployment
 
-- Frontend: Vercel-compatible (`npm run build`)
-- Backend: Render-compatible Python service (`uvicorn app.main:app --host 0.0.0.0 --port $PORT`)
-- Database: SQLite for local demo, PostgreSQL in production via `DATABASE_URL`
+- Free frontend hosting: deploy `frontend/` as a Vite project on Vercel Hobby.
+- Free API hosting: deploy `backend/` as a FastAPI project on Vercel Hobby.
+- Free database: use a Neon PostgreSQL free project and set its connection string as
+  `DATABASE_URL` on the backend deployment. Set `SECRET_KEY` and `CORS_ORIGINS`
+  (`*` for the first deployment, or the exact frontend origin afterwards) there too.
+- Set `VITE_API_URL` in the frontend project to the deployed backend origin, then
+  redeploy the frontend. Never put database credentials or `LLM_API_KEY` in frontend
+  variables.
+- Free hosting plans have quotas and may sleep or throttle services; check each
+  provider's current limits. No paid plan or payment card is required for this setup.
