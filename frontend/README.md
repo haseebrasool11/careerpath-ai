@@ -1,19 +1,17 @@
-# CareerPath AI — Frontend
+# CareerPath AI - Frontend
 
-React + TypeScript + Vite + Tailwind CSS frontend for CareerPath AI, an AI-powered
-career guidance platform for students.
+This is the frontend of my CareerPath AI project. I made it with React, TypeScript, Vite and Tailwind CSS. Backend is separate, it is in Python (FastAPI).
 
-## Features
+## What is in it
 
-- Landing page (hero, How It Works, features, career categories, sample testimonials, FAQ)
-- Register / login / forgot-password interface (JWT stored in localStorage)
-- Student onboarding with chip multi-selects for subjects, skills, interests and goals
-- 10-question career assessment with review step
-- Top-5 career recommendations with Recharts "why" breakdown
-- Career detail pages, skill gap analyzer (chart), 3/6/12-month roadmaps with
-  task checkboxes persisted through the API
-- AI career counselor chat (shows a Demo mode badge when the backend runs in demo mode)
-- Student dashboard and admin dashboard (admin role only)
+- Landing page (hero, how it works, features, career categories, FAQ)
+- Register / login pages (JWT token is saved in localStorage)
+- Student onboarding form for subjects, skills, interests and goals
+- 10 question career assessment with a review step
+- Top 5 career recommendations with charts showing why a career matched
+- Career detail page, skill gap page with chart, and 3/6/12 month roadmaps
+- AI counselor chat page (shows Demo mode badge when backend is in demo mode)
+- Student dashboard and admin dashboard
 
 ## Run locally
 
@@ -24,8 +22,7 @@ cp .env.example .env   # adjust VITE_API_URL if the backend runs elsewhere
 npm run dev            # http://localhost:5173
 ```
 
-The backend (FastAPI) must be running separately. By default the frontend calls
-`http://127.0.0.1:8000`. Set `VITE_API_URL` in `.env` to change it.
+Backend must be running separately. By default frontend calls `http://127.0.0.1:8000`. If your backend is on another address, change `VITE_API_URL` in `.env`.
 
 ## Build
 
@@ -36,12 +33,12 @@ npm run preview        # preview the production build
 
 ## Deployment (Vercel)
 
-1. Import the repository in Vercel and set the root directory to `frontend`.
+1. Import the repository in Vercel and set root directory to `frontend`.
 2. Framework preset: Vite. Build command: `npm run build`. Output: `dist`.
-3. Add environment variable `VITE_API_URL` pointing at the deployed backend URL.
+3. Add environment variable `VITE_API_URL` with your deployed backend URL.
 
 ## Notes
 
-- If the backend is unreachable, pages show a clear error message instead of fake data.
-- Match scores show profile fit, not a guaranteed probability of success.
-- Testimonials on the landing page are clearly labelled sample content.
+- If backend is not running, pages show an error message. I did not put fake data.
+- Match score only shows profile fit, it is not a guarantee of success.
+- Testimonials on the landing page are sample content, they are labelled as sample.
