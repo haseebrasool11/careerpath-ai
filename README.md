@@ -1,46 +1,50 @@
-# CareerPath AI — Intelligent Career Guidance Platform
+# CareerPath AI
 
-An AI-powered web application that helps students discover suitable career paths based on their education, interests, skills, favourite subjects and goals. It provides explainable career recommendations, skill gap analysis, personalized learning roadmaps and an AI career counselor.
+Hi, I am Haseeb Rasool. I am studying BS Robotics and Artificial Intelligence at University of Lahore.
 
-Built by **Haseeb Rasool** — BS Robotics and Artificial Intelligence, University of Lahore. This project grew out of research on youth unemployment, skill gaps and the lack of career guidance.
+I made this project because many students do not know which career is good for them. They choose a field without knowing their own interests and skills. In this app, a student fills his profile, gives a small assessment, and then the app suggests careers that match him. It also shows which skills he already has, which skills are missing, and a learning roadmap for 3, 6 or 12 months.
 
-## Architecture
+## How it is built
 
-**Python is the primary language.** The complete backend and AI recommendation engine are Python.
+Python is the main language of this project. The full backend and the recommendation logic are in Python. Frontend is only for the screens.
 
-| Layer | Technology |
+| Part | Technology |
 |---|---|
-| Backend | Python, FastAPI, REST APIs, Pydantic validation |
-| AI / ML | Pandas, NumPy, Scikit-learn (cosine similarity), weighted explainable scoring |
-| Database | SQLite (SQLAlchemy ORM), PostgreSQL-ready via `DATABASE_URL` |
-| Auth | JWT, PBKDF2 password hashing, role-based admin routes |
-| Frontend | React, TypeScript, Tailwind CSS, Recharts, Lucide icons |
+| Backend | Python, FastAPI, Pydantic |
+| Recommendation | NumPy, Pandas, Scikit-learn (cosine similarity) |
+| Database | SQLite (SQLAlchemy). PostgreSQL can be used with `DATABASE_URL` |
+| Login | JWT token, password hashing with PBKDF2 |
+| Frontend | React, TypeScript, Tailwind CSS, Recharts |
 
 ## How recommendations work
 
-Each student profile and each career is turned into a weighted feature vector with **NumPy**. **Scikit-learn** cosine similarity measures how closely the student matches each career, blended with an explainable weighted score:
+First I made a simple weighted score, so a student can understand why a career is suggested:
 
 - Interests match: 30%
 - Skills match: 30%
-- Academic subjects match: 20%
-- Work preferences: 10%
+- Subjects match: 20%
+- Work preference: 10%
 - Career goals: 10%
+
+Then I also used cosine similarity from scikit-learn. Student profile and career both become vectors with NumPy, and similarity tells how close they are. Final score is:
 
 `match = 0.80 × weighted_score + 20 × cosine_similarity`
 
-**Pandas** handles the career dataset and ranking. Every recommendation explains why it was suggested, which skills the student already has, and which are missing. The match score is a guidance indicator, not a probability of success.
+Pandas is used for ranking the careers and picking the top 5. Every recommendation also gives reasons, like which skills you already have and which are missing.
 
-More than 60 careers are included across artificial intelligence, data, software, infrastructure, engineering, healthcare, education, finance, law, design, aviation, hospitality, media, social services and research.
+One thing to remember: this score is only for guidance. It is not a guarantee of success.
+
+Right now there are 70 careers in the app. Some examples are AI Engineer, Machine Learning Engineer, Data Scientist, Software Engineer, Robotics Engineer, Cybersecurity Analyst, Doctor, Lawyer and Teacher.
 
 ## Features
 
-- Landing page, registration/login, student onboarding
-- Interactive career assessment (10 traits, with review step)
-- Top-5 explainable career recommendations with charts
-- Career detail pages, skill gap analyzer with visual chart
-- Personalized 3 / 6 / 12-month learning roadmaps with progress tracking
-- AI career counselor chat (demo mode without an API key; LLM mode with `LLM_API_KEY`)
-- Student dashboard and role-protected admin dashboard
+- Register / login and student profile (onboarding)
+- Career assessment with 10 questions
+- Top 5 career recommendations with charts and reasons
+- Career detail page and skill gap checker
+- 3 / 6 / 12 month learning roadmap with progress tracking
+- AI career counselor chat (demo mode without API key, real LLM mode with `LLM_API_KEY`)
+- Student dashboard and admin dashboard
 
 ## Run locally
 
@@ -73,17 +77,10 @@ python -m pytest tests/ -q
 
 ## Configuration
 
-Copy `backend/.env.example` to `.env`. Never commit secrets. Set a strong `SECRET_KEY` in production. The AI counselor uses demo mode unless `LLM_API_KEY` is configured on the server.
+Copy `backend/.env.example` to `.env` and put your own values. Never commit secrets. Set a strong `SECRET_KEY` in production. The AI counselor runs in demo mode if `LLM_API_KEY` is not set.
 
 ## Deployment
 
-- Free frontend hosting: deploy `frontend/` as a Vite project on Vercel Hobby.
-- Free API hosting: deploy `backend/` as a FastAPI project on Vercel Hobby.
-- Free database: use a Neon PostgreSQL free project and set its connection string as
-  `DATABASE_URL` on the backend deployment. Set `SECRET_KEY` and `CORS_ORIGINS`
-  (`*` for the first deployment, or the exact frontend origin afterwards) there too.
-- Set `VITE_API_URL` in the frontend project to the deployed backend origin, then
-  redeploy the frontend. Never put database credentials or `LLM_API_KEY` in frontend
-  variables.
-- Free hosting plans have quotas and may sleep or throttle services; check each
-  provider's current limits. No paid plan or payment card is required for this setup.
+- Frontend: Vercel (`npm run build`)
+- Backend: Render (`uvicorn app.main:app --host 0.0.0.0 --port $PORT`)
+- Database: SQLite for local, PostgreSQL in production with `DATABASE_URL`
