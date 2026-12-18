@@ -1,4 +1,5 @@
-"""Password hashing (PBKDF2-HMAC-SHA256, stdlib) and JWT helpers."""
+# password hashing aur JWT token ka kaam
+# password plain text mein save nahi hota, pbkdf2 se hash hota hai
 import base64
 import hashlib
 import hmac
@@ -8,6 +9,7 @@ from datetime import datetime, timedelta, timezone
 
 import jwt
 
+# production mein SECRET_KEY env se set karna hai, ye wali sirf local ke liye hai
 SECRET_KEY = os.getenv("SECRET_KEY", "dev-secret-change-in-production")
 ALGORITHM = "HS256"
 TOKEN_HOURS = 24 * 7

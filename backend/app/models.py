@@ -1,4 +1,5 @@
-"""SQLAlchemy models + database setup (SQLite default, PostgreSQL-ready)."""
+# database tables yahan hain (SQLAlchemy)
+# local mein sqlite chalta hai, production mein DATABASE_URL se postgres lag sakta hai
 import os
 from datetime import datetime, timezone
 
@@ -63,7 +64,7 @@ class Career(Base):
     id = Column(Integer, primary_key=True)
     title = Column(String, unique=True, index=True)
     category = Column(String, default="")
-    data = Column(JSON, default=dict)  # full structured career record
+    data = Column(JSON, default=dict)  # pura career record json mein save hota hai
 
 
 class CareerRecommendation(Base):

@@ -1,30 +1,9 @@
-"""Explainable weighted career recommendation engine.
-
-Scoring formula (each factor is a 0..1 ratio, weighted, then scaled to 0-100):
-    score = 100 * (0.30 * interests + 0.30 * skills + 0.20 * subjects
-                   + 0.10 * work_preference + 0.10 * goals)
-
-- interests: share of the career's interest tags present in the student's
-  interests. Assessment trait scores (1-5) can boost this factor modestly:
-  traits mapped to the career category add up to +0.15 (capped at 1.0).
-- skills: share of the career's required technical skills the student has.
-- subjects: share of the career's subjects among the student's subjects and
-  favourite subjects.
-- work_preference: 1.0 if the student's preferred environment is listed.
-- goals: share of the career's goal tags present in the student's goals.
-
-The score is a match indicator for guidance only; it is NOT a probability
-of success.
-
-Libraries actually used here (Python is the primary language of this project):
-- NumPy: builds weighted feature vectors for the student profile and each
-  career over a shared tag vocabulary.
-- Scikit-learn: cosine_similarity (sklearn.metrics.pairwise) measures the
-  angle between those vectors; the similarity is blended into the final
-  score as: match = 0.80 * weighted_score + 20 * cosine_similarity.
-- Pandas: the scored careers are loaded into a DataFrame for ranking,
-  sorting and selecting the top matches.
-"""
+# ye file career match score nikalti hai
+# simple weighted formula rakha hai taake student ko samajh aaye ke score kyun mila:
+# interests 30%, skills 30%, subjects 20%, work preference 10%, goals 10%
+# phir cosine similarity (sklearn) ke sath blend kar diya hai:
+# match = 0.80 * weighted_score + 20 * cosine_similarity
+# note: ye score sirf guidance ke liye hai, success ki guarantee nahi hai
 
 import numpy as np
 import pandas as pd
@@ -33,7 +12,7 @@ from sklearn.metrics.pairwise import cosine_similarity
 WEIGHTS = {"interests": 0.30, "skills": 0.30, "subjects": 0.20,
            "work_preference": 0.10, "goals": 0.10}
 
-# Which assessment traits support which career category.
+# assessment ke konsay traits kis career category ko support karte hain
 TRAIT_CATEGORY_MAP = {
     "Artificial Intelligence": ["problem_solving", "mathematics", "programming", "analytical_thinking", "research"],
     "Data": ["mathematics", "analytical_thinking", "research", "problem_solving"],
@@ -44,20 +23,6 @@ TRAIT_CATEGORY_MAP = {
     "Design": ["creativity", "design", "communication"],
     "Business": ["communication", "leadership", "analytical_thinking", "teamwork"],
     "Research": ["research", "mathematics", "analytical_thinking"],
-    "Engineering": ["problem_solving", "mathematics", "analytical_thinking", "programming"],
-    "Healthcare": ["communication", "analytical_thinking", "research", "problem_solving"],
-    "Education": ["communication", "creativity", "leadership", "teamwork"],
-    "Marketing": ["creativity", "communication", "analytical_thinking"],
-    "Finance": ["mathematics", "analytical_thinking", "communication"],
-    "Law": ["communication", "analytical_thinking", "research", "leadership"],
-    "Other": ["problem_solving", "communication", "analytical_thinking"],
-    "Science": ["problem_solving", "mathematics", "research", "analytical_thinking"],
-    "Aviation": ["communication", "analytical_thinking", "leadership", "problem_solving"],
-    "Hospitality": ["communication", "leadership", "teamwork", "creativity"],
-    "Media": ["communication", "creativity", "research"],
-    "Social Services": ["communication", "leadership", "teamwork", "research"],
-    "Public Policy": ["communication", "research", "analytical_thinking", "leadership"],
-    "Operations": ["analytical_thinking", "leadership", "problem_solving", "teamwork"],
 }
 
 ASSESSMENT_TRAITS = ["problem_solving", "creativity", "communication", "mathematics",
@@ -77,11 +42,8 @@ def _ratio(student_values, career_values):
 
 
 def _tag_weights(profile: dict, career: dict):
-    """Weighted tag dictionaries for student and career.
-
-    Section weights mirror the explainable formula, so the vector space
-    emphasises interests and skills over work preference and goals.
-    """
+    # student aur career dono ke tags ko weight diya hai
+    # interests aur skills ka weight zyada hai, goals ka kam
     student = {}
     for tag in profile.get("interests") or []:
         student[tag.strip().lower()] = student.get(tag.strip().lower(), 0) + 3.0
@@ -109,7 +71,7 @@ def _tag_weights(profile: dict, career: dict):
 
 
 def cosine_match(profile: dict, career: dict) -> float:
-    """NumPy feature vectors + scikit-learn cosine similarity (0..1)."""
+    # numpy se vectors bana kar cosine similarity nikali hai (0 se 1 tak)
     student, job = _tag_weights(profile, career)
     vocabulary = sorted(set(student) | set(job))
     if not vocabulary:
@@ -128,7 +90,7 @@ def score_career(profile: dict, career: dict, assessment_scores: dict | None = N
         traits = TRAIT_CATEGORY_MAP.get(career["category"], [])
         vals = [assessment_scores[t] for t in traits if t in assessment_scores]
         if vals:
-            # Average trait (1-5) above the midpoint 3 adds up to +0.15.
+            # trait average 3 se upar ho to thora boost milta hai, max +0.15
             boost = max(0.0, (sum(vals) / len(vals) - 3) / 2) * 0.15
     interests = min(1.0, interests + boost)
 
@@ -147,7 +109,7 @@ def score_career(profile: dict, career: dict, assessment_scores: dict | None = N
                "work_preference": work, "goals": goals}
     weighted_score = 100 * sum(WEIGHTS[k] * v for k, v in factors.items())
     similarity = cosine_match(profile, career)
-    # Blend: 80% explainable weighted score + 20% vector cosine similarity.
+    # final score: 80% weighted score + 20% cosine similarity
     score = round(0.80 * weighted_score + 20 * similarity, 1)
 
     reasons = []
@@ -186,8 +148,7 @@ def score_career(profile: dict, career: dict, assessment_scores: dict | None = N
 
 
 def recommend(profile: dict, careers: list, assessment_scores: dict | None = None, top_n: int = 5) -> list:
-    """Score every career, then rank with a Pandas DataFrame."""
-    # Pandas handles the career dataset as a table for ranking/selection.
+    # sab careers ko score karke pandas se top wale sort kar liye hain
     dataset = pd.DataFrame(careers)
     scored = [score_career(profile, career, assessment_scores)
               for career in dataset.to_dict("records")]

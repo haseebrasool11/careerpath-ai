@@ -1,9 +1,6 @@
-"""CareerPath AI backend — Python/FastAPI.
-
-Python is the primary language: the API, authentication, database layer and
-the AI recommendation engine (NumPy + Pandas + Scikit-learn, see
-app/recommender.py) are all Python. There is no Node.js backend.
-"""
+# CareerPath AI ka backend (FastAPI)
+# sara backend python mein hai, frontend alag react app hai
+# career recommendation wala kaam app/recommender.py mein hai
 import os
 import time
 from collections import defaultdict, deque
@@ -50,20 +47,11 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="CareerPath AI API", version="1.0.0", lifespan=lifespan)
-cors_origins = [
-    origin.strip()
-    for origin in os.getenv(
-        "CORS_ORIGINS",
-        "http://localhost:5173,http://127.0.0.1:5173",
-    ).split(",")
-    if origin.strip()
-]
-allow_all_origins = "*" in cors_origins
-app.add_middleware(CORSMiddleware, allow_origins=["*"] if allow_all_origins else cors_origins,
-                   allow_credentials=not allow_all_origins, allow_methods=["*"], allow_headers=["*"])
+app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "*"],
+                   allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 
 
-# ---------- schemas ----------
+# request body wale models (pydantic se validation hoti hai)
 class RegisterIn(BaseModel):
     email: EmailStr
     password: str = Field(min_length=6)
@@ -97,7 +85,7 @@ class AssessmentIn(BaseModel):
 
 class RoadmapIn(BaseModel):
     career_title: str
-    months: int  # validated in endpoint (3|6|12)
+    months: int  # sirf 3, 6 ya 12 allowed hain, check endpoint mein hai
 
 
 class TaskPatchIn(BaseModel):
@@ -116,26 +104,7 @@ class ResourceIn(BaseModel):
     free: bool = True
 
 
-class CareerIn(BaseModel):
-    title: str = Field(min_length=2, max_length=120)
-    category: str = "Other"
-    description: str = ""
-    responsibilities: list[str] = []
-    technical_skills: list[str] = []
-    soft_skills: list[str] = []
-    education: str = ""
-    interests: list[str] = []
-    subjects: list[str] = []
-    work_environments: list[str] = []
-    goals: list[str] = []
-    entry_path: list[str] = []
-    intermediate_path: list[str] = []
-    advanced_path: list[str] = []
-    projects: list[str] = []
-    alternatives: list[str] = []
-
-
-# ---------- auth helpers ----------
+# login check karne wale helper functions
 def current_user(authorization: str | None = Header(default=None),
                  db: Session = Depends(get_db)) -> User:
     if not authorization or not authorization.startswith("Bearer "):
@@ -182,21 +151,7 @@ def find_career(db: Session, title: str) -> dict:
     raise HTTPException(404, "Career not found")
 
 
-def roadmap_out(roadmap: LearningRoadmap) -> dict:
-    tasks = []
-    for task in roadmap.tasks or []:
-        normalized = dict(task)
-        resource = normalized.get("resource")
-        if isinstance(resource, dict):
-            normalized["resource"] = resource.get("url") or ""
-        elif not isinstance(resource, str):
-            normalized["resource"] = ""
-        tasks.append(normalized)
-    return {"id": roadmap.id, "career_title": roadmap.career_title,
-            "duration_months": roadmap.duration_months, "tasks": tasks}
-
-
-# ---------- routes ----------
+# yahan se API routes shuru hote hain
 @app.get("/api/health")
 def health():
     return {"status": "ok", "service": "CareerPath AI backend (Python/FastAPI)"}
@@ -321,17 +276,13 @@ def make_roadmap(body: RoadmapIn, user: User = Depends(current_user), db: Sessio
     for week in range(1, weeks + 1):
         skill = skills_to_learn[(week - 1) % len(skills_to_learn)]
         phase = "Foundations" if week <= weeks // 3 else ("Practice" if week <= 2 * weeks // 3 else "Projects")
-        resource = resources.get(
-            skill.lower(),
-            {"title": "freeCodeCamp", "url": "https://www.freecodecamp.org/"},
-        )
         tasks.append({
             "week": week, "phase": phase,
             "title": f"Week {week}: {skill} ({phase})",
             "topic": skill,
             "exercise": f"Study {skill} basics and complete guided exercises",
             "project": career["projects"][(week - 1) % len(career["projects"])] if phase == "Projects" else "",
-            "resource": resource["url"],
+            "resource": resources.get(skill.lower(), {"title": "freeCodeCamp", "url": "https://www.freecodecamp.org/"}),
             "milestone": f"Can explain and use {skill} in a small project" if week % 4 == 0 else "",
             "done": False,
         })
@@ -340,7 +291,8 @@ def make_roadmap(body: RoadmapIn, user: User = Depends(current_user), db: Sessio
     db.add(roadmap)
     db.commit()
     db.refresh(roadmap)
-    return roadmap_out(roadmap)
+    return {"id": roadmap.id, "career_title": roadmap.career_title,
+            "duration_months": roadmap.duration_months, "tasks": roadmap.tasks}
 
 
 @app.get("/api/roadmap/latest")
@@ -349,7 +301,8 @@ def latest_roadmap(user: User = Depends(current_user), db: Session = Depends(get
                .order_by(LearningRoadmap.id.desc()).first())
     if not roadmap:
         raise HTTPException(404, "No roadmap yet")
-    return roadmap_out(roadmap)
+    return {"id": roadmap.id, "career_title": roadmap.career_title,
+            "duration_months": roadmap.duration_months, "tasks": roadmap.tasks}
 
 
 @app.patch("/api/roadmap/task")
@@ -365,12 +318,10 @@ def patch_task(body: TaskPatchIn, user: User = Depends(current_user), db: Sessio
     roadmap.tasks = tasks
     db.commit()
     done_count = sum(1 for t in tasks if t.get("done"))
-    output = roadmap_out(roadmap)
-    output["progress_percent"] = round(100 * done_count / len(tasks), 1)
-    return output
+    return {"tasks": tasks, "progress_percent": round(100 * done_count / len(tasks), 1)}
 
 
-# ---------- AI counselor chat ----------
+# AI counselor chat (api key na ho to demo mode chalta hai)
 _chat_hits: dict[int, deque] = defaultdict(deque)
 
 
@@ -386,88 +337,98 @@ def rate_limited(user_id: int, limit: int = 20, window: int = 60) -> bool:
 
 
 def demo_counselor(message: str, profile: dict, top_career: str | None, careers: list) -> str:
-    text = message.lower()
-    mentioned = [career for career in careers if career["title"].lower() in text]
+    text = message.lower().strip()
+    by_title = {c["title"].lower(): c for c in careers}
+    aliases = {"ai": "AI Engineer", "artificial intelligence": "AI Engineer",
+               "machine learning": "Machine Learning Engineer", "ml": "Machine Learning Engineer",
+               "data scientist": "Data Scientist", "data analyst": "Data Analyst",
+               "data": "Data Analyst", "software": "Software Engineer",
+               "full stack": "Full Stack Developer", "web": "Full Stack Developer",
+               "cyber": "Cybersecurity Analyst", "security": "Cybersecurity Analyst",
+               "cloud": "Cloud Engineer", "robot": "Robotics Engineer", "robotics": "Robotics Engineer",
+               "design": "UI/UX Designer", "ui": "UI/UX Designer", "ux": "UI/UX Designer",
+               "product manager": "Product Manager", "business": "Business Analyst",
+               "research": "Research Scientist", "doctor": "Doctor (MBBS)", "mbbs": "Doctor (MBBS)",
+               "dentist": "Dentist", "pharmacist": "Pharmacist", "nurse": "Nurse", "lawyer": "Lawyer",
+               "teacher": "Teacher", "pilot": "Pilot", "chef": "Chef / Culinary Artist",
+               "accountant": "Accountant", "architect": "Architect", "civil engineer": "Civil Engineer",
+               "mechanical": "Mechanical Engineer", "electrical": "Electrical Engineer",
+               "marketing": "Marketing Manager", "journalist": "Journalist", "css": "Civil Servant (CSS Officer)",
+               "army": "Military Officer", "police": "Police Officer", "farmer": "Agriculture Scientist",
+               "veterinary": "Veterinarian", "entrepreneur": "Entrepreneur", "businessman": "Entrepreneur"}
+    mentioned = [c for title, c in by_title.items() if title in text]
+    if not mentioned:
+        import re as _re
+        for alias, title in sorted(aliases.items(), key=lambda kv: -len(kv[0])):
+            if _re.search(r"\b" + _re.escape(alias) + r"\b", text) and title.lower() in by_title:
+                mentioned = [by_title[title.lower()]]; break
 
-    if ("difference" in text or " vs " in f" {text} " or "compare" in text) and len(mentioned) >= 2:
-        comparisons = []
-        for career in mentioned[:2]:
-            comparisons.append(
-                f"{career['title']} — {career['description']} "
-                f"Key skills: {', '.join(career['technical_skills'])}. "
-                f"Education: {career['education']}."
-            )
-        return "\n\n".join(comparisons)
+    def describe(c):
+        return (f"{c['title']}: {c['description']} Core skills: {', '.join(c['technical_skills'])}. "
+                f"Education: {c['education']}. Start with: {'; '.join(c['entry_path'])}. "
+                f"Alternatives: {', '.join(c['alternatives'])}.")
 
+    if text.split() and text.split()[0].strip("!.,") in ["hello", "hi", "salam", "assalam"]:
+        return ("Hello! I am your CareerPath AI counselor. Ask me which career suits you, "
+                "what skills a career needs, or how to prepare for it.")
+    if "thank" in text or "shukriya" in text:
+        return "You are welcome. Keep learning step by step and build projects to prove your skills."
+    if "salary" in text or "pay" in text or "paisa" in text:
+        return ("I do not invent salary figures. Pay depends on country, company and your proven skills. "
+                "Focus on skills and projects first; check current job listings in your city for real ranges.")
+    if ("vs" in text or "difference" in text or "farq" in text) and len(mentioned) >= 1:
+        others = [c for c in careers if c not in mentioned]
+        second = mentioned[1] if len(mentioned) > 1 else None
+        if second is None:
+            import re as _re
+            for alias, title in sorted(aliases.items(), key=lambda kv: -len(kv[0])):
+                if _re.search(r"\b" + _re.escape(alias) + r"\b", text) and title.lower() in by_title and by_title[title.lower()] not in mentioned:
+                    second = by_title[title.lower()]; break
+        if second:
+            a, b = mentioned[0], second
+            return (f"{a['title']} vs {b['title']}: "
+                    f"{a['title']}: {a['description']} Skills: {', '.join(a['technical_skills'])}. "
+                    f"{b['title']}: {b['description']} Skills: {', '.join(b['technical_skills'])}. "
+                    "Choose by the daily work you enjoy more, not by the title.")
+    if mentioned and any(w in text for w in ["skill", "learn", "seekh", "prepare", "tayari", "start", "roadmap", "path"]):
+        c = mentioned[0]
+        return (f"To become a {c['title']}, learn in this order: {'; '.join(c['entry_path'])}. "
+                f"Then: {'; '.join(c['intermediate_path'])}. Core skills: {', '.join(c['technical_skills'])}. "
+                "Open the Roadmap page and I will generate a weekly plan for you.")
     if mentioned:
-        career = mentioned[0]
-        skills = ", ".join(career["technical_skills"])
-        entry = "; ".join(career["entry_path"])
-        if any(word in text for word in ("roadmap", "prepare", "learn", "start", "path", "steps")):
-            intermediate = "; ".join(career["intermediate_path"])
-            return (f"{career['title']} learning roadmap:\n"
-                    f"1. Start: {entry}\n"
-                    f"2. Build practice: {'; '.join(career['projects'])}\n"
-                    f"3. Improve: {intermediate}")
-        if any(word in text for word in ("skill", "skills", "need", "learn")):
-            return (f"To become a {career['title']}, focus on: {skills}. "
-                    f"Begin with: {entry}.")
-        if any(word in text for word in ("subject", "education", "university", "degree")):
-            subjects = ", ".join(career["subjects"])
-            return (f"For {career['title']}, useful subjects include {subjects}. "
-                    f"Typical education: {career['education']}.")
-        return (f"{career['title']}: {career['description']} Core skills: {skills}. "
-                f"Education: {career['education']}. Start with: {entry}.")
-
-    if "vs" in text or "difference" in text or "compare" in text:
-        return ("Tell me the two career names you want to compare, for example "
-                "'AI Engineer vs Data Scientist', and I will compare their work, skills and education.")
-    if "language" in text and "first" in text:
-        return ("For AI, data science and backend work, Python is usually the best first language. "
-                "For web development, begin with HTML, CSS and JavaScript. "
-                "Choose based on the career you want and build one small project.")
+        return describe(mentioned[0])
+    if "roadmap" in text or "plan" in text:
+        target = top_career or "AI Engineer"
+        return (f"For {target}, use the Roadmap page: choose the career, pick 3, 6 or 12 months, "
+                "and follow the weekly topics, exercises and projects. Tick tasks off as you finish them.")
     if "subject" in text or "university" in text or "degree" in text:
-        subjects = profile.get("subjects") or profile.get("favourite_subjects") or []
-        profile_subjects = ", ".join(subjects) if subjects else "Mathematics and Computer Science"
-        return (f"Useful university subjects vary by career, but strong choices include {profile_subjects}, "
-                "Mathematics, Statistics, Computer Science and English. "
-                "Tell me the career name for a more specific subject guide.")
+        return ("For AI and computing careers, the most useful university subjects are programming, "
+                "data structures, mathematics/statistics, databases and machine learning. "
+                "For robotics add electronics, control systems and mechanics basics.")
+    if "language" in text or "programming" in text:
+        return ("Learn Python first for AI, data and backend work. For websites, start with HTML, CSS "
+                "and JavaScript, then React. Master one language deeply before jumping to the next.")
+    if "project" in text:
+        return ("Build projects that solve a real problem: a career guidance system, object detection, "
+                "a marks prediction API, or a small business website. Put code on GitHub with a clear README.")
+    if "interview" in text or "job" in text:
+        return ("For jobs and interviews: keep your CV truthful and project-focused, be able to explain "
+                "every project on it, practice the basics of your field, and show GitHub code as proof.")
+    if "confus" in text or "which career" in text or "suits" in text or "choose" in text:
+        if top_career:
+            return (f"Based on your profile and assessment, your current top match is {top_career}. "
+                    "Open Recommendations to see your top 5 with reasons, then check the skill gap for your favourite.")
+        return ("Complete your profile and the assessment first, then open Recommendations — "
+                "the engine will rank careers by your interests, skills, subjects and goals.")
     if "skill" in text:
-        if top_career:
-            career = next((c for c in careers if c["title"].lower() == top_career.lower()), None)
-            if career:
-                return (f"For {top_career}, your priority skills are "
-                        f"{', '.join(career['technical_skills'])}. "
-                        f"Start with: {'; '.join(career['entry_path'])}.")
-        return ("Build skills in this order: one programming language deeply, mathematics and "
-                "statistics basics, field-specific tools, then 2-3 portfolio projects.")
-    if any(word in text for word in ("roadmap", "prepare", "plan", "how can i")):
-        if top_career:
-            career = next((c for c in careers if c["title"].lower() == top_career.lower()), None)
-            if career:
-                return (f"For {top_career}, follow this plan:\n"
-                        f"1. {career['entry_path'][0]}\n"
-                        f"2. {'; '.join(career['intermediate_path'])}\n"
-                        f"3. Build: {'; '.join(career['projects'])}")
-        return ("Start with the fundamentals, then practise with a guided exercise, and finish with "
-                "a portfolio project. Tell me your target career for a personalised roadmap.")
-    if any(word in text for word in ("career", "interest")):
-        if top_career:
-            return (f"Your current top recommendation is {top_career}. "
-                    "Ask about its skills, education or learning roadmap, or open Career Recommendations "
-                    "to compare all matches.")
-        interests = ", ".join(profile.get("interests") or []) or "your interests"
-        return (f"I can help explore careers based on {interests}. Complete your profile and assessment "
-                "so I can recommend a suitable career.")
-    if text.strip() in ("hi", "hello", "hey", "salam", "assalamualaikum"):
-        return ("Hello! Ask me about a specific career, skills you need, subject choices, or an "
-                "AI Engineer-style learning roadmap.")
+        return ("Build skills in this order: one programming language deeply, mathematics and statistics "
+                "basics, then field tools, and always finish small projects for your portfolio.")
     if top_career:
-        return (f"Based on your profile, your current top match is {top_career}. Ask me about its "
-                f"skills, learning path or alternatives, or generate your roadmap from the dashboard.")
+        return (f"Based on your profile, your current top match is {top_career}. Ask me about its skills, "
+                "learning path or alternatives, or ask how it compares with another career.")
     interests = ", ".join(profile.get("interests") or []) or "your interests"
-    return (f"I can help you explore careers around {interests}. Complete your profile and "
-            "assessment, then generate recommendations for personalised guidance.")
+    return (f"I can help you explore careers around {interests}. Try asking: 'What skills do I need for "
+            "AI Engineer?', 'AI Engineer vs Data Scientist', or 'Which subjects are important?'")
 
 
 @app.post("/api/chat")
@@ -501,7 +462,7 @@ async def chat(body: ChatIn, user: User = Depends(current_user), db: Session = D
             db.commit()
             return {"reply": reply, "mode": "llm"}
         except Exception:
-            pass  # fall back to demo mode below
+            pass  # llm fail ho jaye to neeche demo mode chal jayega
 
     reply = demo_counselor(body.message, profile, top_career, careers_list(db))
     db.add(ChatHistory(user_id=user.id, role="assistant", message=reply))
@@ -543,7 +504,7 @@ def dashboard(user: User = Depends(current_user), db: Session = Depends(get_db))
     }
 
 
-# ---------- admin ----------
+# admin wale routes, sirf role=admin ke liye
 @app.get("/api/admin/users")
 def admin_users(_: User = Depends(admin_user), db: Session = Depends(get_db)):
     return [user_out(u) for u in db.query(User).all()]
@@ -567,25 +528,6 @@ def admin_add_resource(body: ResourceIn, _: User = Depends(admin_user), db: Sess
     db.commit()
     db.refresh(row)
     return {"id": row.id, "title": row.title, "url": row.url, "skill": row.skill, "free": row.free}
-
-
-@app.post("/api/admin/careers")
-def admin_add_career(body: CareerIn, _: User = Depends(admin_user), db: Session = Depends(get_db)):
-    title = body.title.strip()
-    if not title:
-        raise HTTPException(422, "Career title is required")
-    existing = db.query(Career).filter(Career.title.ilike(title)).first()
-    if existing:
-        raise HTTPException(400, "Career already exists")
-    data = body.model_dump()
-    data["title"] = title
-    data.setdefault("overview", data["description"])
-    data.setdefault("beginner_path", data["entry_path"])
-    row = Career(title=title, category=body.category, data=data)
-    db.add(row)
-    db.commit()
-    db.refresh(row)
-    return row.data
 
 
 @app.get("/api/admin/activity")
